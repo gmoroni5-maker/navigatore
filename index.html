@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b1c1f">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Navigatore</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.gstatic.com">
@@ -13,10 +14,10 @@
 /* VOICE: notte in citta', da videogioco open-world, ma pulito e leggibile alla guida
    IDEA: l'HUD di un gioco di guida: mappa scura inclinata, percorso luminoso, cartello della prossima svolta, legenda dei luoghi
    PICTURE: la mappa a tutto schermo e' la scena; la freccia-giocatore e il percorso sono il soggetto
-   COLOUR: due stili - Antracite (grigi, percorso viola) e Notte neon (blu notte, percorso rosa); accento arancio
+   COLOUR: due stili - Antracite (grigi, percorso viola) e Notte neon (blu notte, percorso rosa); accento arancio; rosso solo per limiti e autovelox
    TYPE: Chakra Petch per numeri e indicazioni, Inter per il resto */
-:root{--bg:#1b1c1f;--pan:rgba(20,21,25,.88);--ink:#f4f6fb;--dim:#9aa6bf;--route:#b04dff;--glow:rgba(176,77,255,.55);--acc:#ffad33;--line:rgba(255,255,255,.12);--card:linear-gradient(135deg,#26272cee,#151619ee)}
-html.notte{--bg:#0b0f1a;--pan:rgba(12,16,28,.88);--route:#ff3d9a;--glow:rgba(255,61,154,.55);--card:linear-gradient(135deg,#1a2240ee,#0d1222ee)}
+:root{--bg:#1b1c1f;--pan:rgba(20,21,25,.9);--ink:#f4f6fb;--dim:#9aa6bf;--route:#b04dff;--glow:rgba(176,77,255,.55);--acc:#ffad33;--red:#ff3b4e;--line:rgba(255,255,255,.12);--card:linear-gradient(135deg,#26272cee,#151619ee)}
+html.notte{--bg:#0b0f1a;--pan:rgba(12,16,28,.9);--route:#ff3d9a;--glow:rgba(255,61,154,.55);--card:linear-gradient(135deg,#1a2240ee,#0d1222ee)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;background:var(--bg)}
@@ -32,16 +33,19 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .card{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--route);border-radius:16px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:560px;margin:0 auto}
 #tIco{width:64px;height:64px;flex:none}
 #tDist{font-size:34px;line-height:1}
-#tTxt{font-size:17px;font-weight:600;margin-top:4px}
-#tRoad{color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tTxt{font-size:17px;font-weight:600;margin-top:4px;line-height:1.25}
 #then{max-width:560px;margin:6px auto 0;display:none;background:var(--pan);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--dim);width:max-content}
+/* avviso autovelox */
+#camAl{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 140px);display:none;background:#2a0b12ee;border:2px solid var(--red);border-radius:12px;padding:8px 14px;font-weight:700;color:#fff;align-items:center;gap:10px;width:max-content;max-width:92vw;box-shadow:0 0 18px rgba(255,59,78,.45)}
+#camAl.free{top:max(12px,env(safe-area-inset-top))}
 /* pannello in basso */
 #bot{bottom:max(12px,env(safe-area-inset-bottom))}
 .panel{background:var(--pan);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:12px;max-width:560px;margin:0 auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .row{display:flex;gap:8px;align-items:center}
-input{flex:1;font:16px Inter,sans-serif;color:var(--ink);background:#060912;border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none}
-input:focus{border-color:var(--route);box-shadow:0 0 0 3px var(--glow)}
+input[type=search]{flex:1;font:16px Inter,sans-serif;color:var(--ink);background:#060912;border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none}
+input[type=search]:focus{border-color:var(--route);box-shadow:0 0 0 3px var(--glow)}
 button{font:600 15px Inter,sans-serif;color:var(--ink);background:#1c2540;border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.go{background:var(--route);border-color:var(--route);color:#fff;box-shadow:0 0 18px var(--glow)}
 button.stop{background:#3a1424;border-color:#ff3d6a}
@@ -51,22 +55,29 @@ button.stop{background:#3a1424;border-color:#ff3d6a}
 #sugg small,.hint{color:var(--dim);font-size:13px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{min-height:36px;font-size:13px;padding:0 10px;border-radius:999px;background:#151c31}
+.chip.resume{border-color:var(--acc);color:var(--acc)}
 #info{display:none}
 .stats{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .stat b{display:block;font-size:26px;line-height:1.05}
 .stat span{font-size:12px;color:var(--dim)}
 #arr{color:var(--acc)}
-/* tachimetro */
+/* tachimetro e cartello del limite */
 #speedo{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);width:92px;height:92px;display:none}
 #speedo svg{width:100%;height:100%}
+#speedo.over svg{color:var(--red)}
+#speedo.over #spN{fill:var(--red)}
+#limit{position:absolute;left:58px;top:-30px;width:50px;height:50px;border-radius:50%;background:#fff;border:6px solid var(--red);color:#111;display:none;place-items:center;font:700 19px "Chakra Petch",Inter,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 /* pulsanti laterali */
 #side{position:fixed;z-index:6;right:max(12px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
 #side button{width:48px;padding:0;font-size:20px;background:var(--pan)}
 #side button.on{border-color:var(--acc);color:var(--acc)}
 #bCam svg{width:26px;height:26px;transition:transform .3s}
-/* legenda */
-#leg{position:fixed;z-index:7;right:max(70px,calc(env(safe-area-inset-right) + 70px));top:50%;transform:translateY(-50%);width:min(250px,calc(100vw - 96px));max-height:70vh;overflow:auto;display:none;padding:10px}
-#leg h3{margin:2px 4px 8px;font:700 15px "Chakra Petch",Inter,sans-serif;letter-spacing:.04em}
+#net{position:fixed;z-index:6;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:none;background:#3a2a0b;border:1px solid var(--acc);color:var(--acc);font:700 12px "Chakra Petch",Inter,sans-serif;letter-spacing:.08em;padding:4px 10px;border-radius:999px}
+html.navigando #net{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 250px)}
+/* pannelli laterali (legenda, impostazioni) */
+.side-p{position:fixed;z-index:7;right:max(70px,calc(env(safe-area-inset-right) + 70px));top:50%;transform:translateY(-50%);width:min(290px,calc(100vw - 96px));max-height:78vh;overflow:auto;display:none;padding:10px}
+.side-p h3{margin:2px 4px 8px;font:700 15px "Chakra Petch",Inter,sans-serif;letter-spacing:.04em}
+.side-p h4{margin:12px 4px 6px;font:700 13px "Chakra Petch",Inter,sans-serif;letter-spacing:.06em;color:var(--dim)}
 .li{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 6px;border:0;background:none;border-radius:10px;text-align:left;font-weight:500;font-size:14px}
 .li:hover{background:rgba(255,255,255,.06)}
 .li .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;border:2px solid;background:#111;flex:none}
@@ -77,6 +88,11 @@ button.stop{background:#3a1424;border-color:#ff3d6a}
 .li[aria-pressed=true] .sw::after{left:17px;background:#fff}
 .li[aria-pressed=false] .ic{opacity:.45}
 .legbtn{display:flex;gap:6px;margin-top:8px}.legbtn button{flex:1;min-height:36px;font-size:13px}
+.big{width:100%;margin-top:6px}
+.bar{height:8px;border-radius:4px;background:#2a2d36;overflow:hidden;margin:8px 4px 2px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--route);transition:width .2s}
+.zone{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 4px;border-top:1px solid var(--line)}
+.zone span:last-child{color:var(--dim);white-space:nowrap}
 /* popup luogo */
 .maplibregl-popup-content{background:var(--pan)!important;color:var(--ink);border:1px solid var(--line);border-radius:14px!important;padding:12px 14px!important;box-shadow:0 10px 30px rgba(0,0,0,.5)!important;font:14px Inter,sans-serif}
 .maplibregl-popup-tip{display:none}
@@ -92,32 +108,55 @@ button.stop{background:#3a1424;border-color:#ff3d6a}
 <body>
 <div id="map" aria-label="Mappa"></div>
 <div class="vign"></div>
+<div id="net" role="status">SENZA RETE</div>
 
 <div id="turn" class="hud" aria-live="polite">
   <div class="card"><svg id="tIco" viewBox="0 0 64 64"></svg>
-    <div><div id="tDist" class="num">–</div><div id="tTxt">Calcolo…</div><div id="tRoad"></div></div></div>
+    <div><div id="tDist" class="num">–</div><div id="tTxt">Calcolo…</div></div></div>
   <div id="then"></div>
 </div>
+<div id="camAl" role="alert"><span style="font-size:22px">📷</span><span id="camTxt"></span></div>
 
 <div id="side">
   <button id="bCenter" title="Centra su di me" aria-label="Centra su di me">◎</button>
   <button id="bCam" title="Direzione in alto / Nord in alto" aria-label="Cambia orientamento mappa"><svg viewBox="0 0 26 26"><path d="M13 2 L18 13 L13 11 L8 13 Z" fill="#ff5a5a"/><path d="M13 24 L8 13 L13 15 L18 13 Z" fill="#cfd6e6"/></svg></button>
   <button id="bLeg" title="Legenda luoghi" aria-label="Legenda luoghi">☰</button>
+  <button id="bSet" title="Mappe offline e opzioni" aria-label="Mappe offline e opzioni">⬇</button>
   <button id="bStile" title="Cambia stile della mappa" aria-label="Cambia stile della mappa">🎨</button>
   <button id="bVoice" class="on" title="Voce" aria-label="Voce attiva">🔊</button>
 </div>
-<div id="leg" class="panel" role="dialog" aria-label="Legenda luoghi">
+
+<div id="leg" class="panel side-p" role="dialog" aria-label="Legenda luoghi">
   <h3>LUOGHI SULLA MAPPA</h3>
   <div id="legList"></div>
   <div class="legbtn"><button id="legAll">Tutti</button><button id="legNone">Nessuno</button></div>
   <div class="hint" style="margin:8px 4px 0">Compaiono avvicinando la mappa. Tocca un luogo per andarci.</div>
 </div>
 
+<div id="setP" class="panel side-p" role="dialog" aria-label="Mappe offline e opzioni">
+  <h3>MAPPE OFFLINE</h3>
+  <div class="hint" style="margin:0 4px">Senza rete funzionano: mappa scaricata, GPS, guida sul percorso già calcolato, preferiti, autovelox. Servono la rete: ricerca indirizzi e percorsi nuovi.</div>
+  <button id="dlZone" class="go big">⬇ Scarica la zona che vedi</button>
+  <div class="hint" id="dlEst" style="margin:4px 4px 0"></div>
+  <button id="dlRoute" class="big" disabled>⬇ Scarica lungo il percorso</button>
+  <div class="bar" id="dlBar"><i></i></div>
+  <div class="hint" id="dlMsg" style="margin:2px 4px"></div>
+  <div id="zones"></div>
+  <div class="hint" id="space" style="margin:6px 4px"></div>
+  <button id="dlDel" class="big" style="background:none">Elimina le mappe scaricate</button>
+  <h4>PERCORSO</h4>
+  <div id="optList"></div>
+  <h4>AUTOVELOX</h4>
+  <div class="hint" id="camInfo" style="margin:0 4px"></div>
+  <button id="camUpd" class="big" style="background:none">Aggiorna elenco autovelox</button>
+</div>
+
 <div id="speedo" aria-label="Velocità"><svg viewBox="0 0 100 100">
   <circle cx="50" cy="50" r="44" fill="rgba(12,16,28,.86)" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
   <circle id="spArc" cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(135 50 50)"/>
   <text id="spN" x="50" y="56" text-anchor="middle" font-family="Chakra Petch" font-weight="700" font-size="28" fill="#f4f6fb">0</text>
-  <text x="50" y="72" text-anchor="middle" font-family="Inter" font-size="10" fill="#9aa6bf">km/h</text></svg></div>
+  <text x="50" y="72" text-anchor="middle" font-family="Inter" font-size="10" fill="#9aa6bf">km/h</text></svg>
+  <div id="limit" aria-label="Limite di velocità"></div></div>
 
 <div id="bot" class="hud">
   <div id="search" class="panel">
@@ -151,15 +190,16 @@ button.stop{background:#3a1424;border-color:#ff3d6a}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function store(k, v){ try{ if(v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- stili della mappa (tessere vettoriali OpenFreeMap, colori nostri) ---------- */
 const PAL = {
-  antracite:{nome:"Antracite", bg:"#1b1c1f", verde:"#202224", parco:"#21252a", acqua:"#2b3138", edif:"#2a2b2f", edifB:"#34363b", rail:"#3d3f44", path:"#4a4c52",
+  antracite:{nome:"Antracite", bg:"#1b1c1f", verde:"#202224", parco:"#21252a", acqua:"#2b3138", edif:"#2a2b2f", rail:"#3d3f44", path:"#4a4c52",
     serv:"#6b6d72", minor:"#8d8f94", prim:"#a9abaf", moto:"#c4c5c8", txt:"#d8d9dc", city:"#e9e9ec", halo:"#111214", route:["#b04dff","#c77dff"], done:"#55575e"},
-  notte:{nome:"Notte neon", bg:"#0b0f1a", verde:"#0f1c1a", parco:"#10241c", acqua:"#0c1a2c", edif:"#161d2e", edifB:"#1f2840", rail:"#2b3450", path:"#2a3247",
+  notte:{nome:"Notte neon", bg:"#0b0f1a", verde:"#0f1c1a", parco:"#10241c", acqua:"#0c1a2c", edif:"#161d2e", rail:"#2b3450", path:"#2a3247",
     serv:"#2f3a55", minor:"#3e4a66", prim:"#7a6440", moto:"#c07a3a", txt:"#cfd6e6", city:"#f0f2f8", halo:"#0b0f1a", route:["#ff3d9a","#ff7ab8"], done:"#4a5370"}};
 const W = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 8, a, 18, b];
-const ATTR = '© <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · percorsi OSRM · ricerca Photon/Nominatim';
+const ATTR = '© <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · percorsi Valhalla/OSRM · ricerca Photon/Nominatim';
 function makeStyle(p){
   const T = (id, cls, col, w, mz, extra) => Object.assign({id, type:"line", source:"o", "source-layer":"transportation", minzoom:mz || 0,
     filter:["in", ["get","class"], ["literal", cls]], paint:{"line-color":col, "line-width":w}, layout:{"line-cap":"round","line-join":"round"}}, extra || {});
@@ -188,8 +228,9 @@ function makeStyle(p){
     ]};
 }
 
-/* ---------- punti d'interesse (classi verificate nei dati OpenMapTiles) ---------- */
+/* ---------- punti d'interesse (classi verificate nei dati OpenMapTiles) + autovelox ---------- */
 const POI = [
+  {k:"cam",    nome:"Autovelox fissi",   ico:"📷", col:"#ff3b4e", src:"cams", on:true},
   {k:"fuel",   nome:"Benzinai",          ico:"⛽", col:"#ff9f1c", f:["all", ["==", ["get","class"], "fuel"], ["!=", ["get","subclass"], "charging_station"]], on:true},
   {k:"ev",     nome:"Ricarica auto",     ico:"⚡", col:"#2ee88a", f:["==", ["get","subclass"], "charging_station"], on:false},
   {k:"park",   nome:"Parcheggi",         ico:"P",  col:"#3d8bff", f:["==", ["get","class"], "parking"], on:true},
@@ -202,7 +243,7 @@ const POI = [
   {k:"police", nome:"Polizia",           ico:"★",  col:"#5aa0ff", f:["==", ["get","class"], "police"], on:false},
   {k:"sight",  nome:"Da vedere",         ico:"◆",  col:"#ffd23f", f:["in", ["get","class"], ["literal",["attraction","museum","monument","castle"]]], on:false},
   {k:"fun",    nome:"Cinema e teatri",   ico:"🎬", col:"#ff8a5a", f:["in", ["get","class"], ["literal",["cinema","theatre"]]], on:false}];
-let poiOn = store("nav_poi") || Object.fromEntries(POI.map(p => [p.k, p.on]));
+let poiOn = Object.assign(Object.fromEntries(POI.map(p => [p.k, p.on])), store("nav_poi") || {});
 function blip(p){                                   // icona rotonda stile "radar"
   const s = 64, c = document.createElement("canvas"); c.width = c.height = s; const g = c.getContext("2d");
   g.beginPath(); g.arc(s/2, s/2, s/2 - 4, 0, 7); g.fillStyle = "#0d0f14"; g.fill(); g.lineWidth = 5; g.strokeStyle = p.col; g.stroke();
@@ -215,21 +256,27 @@ function blip(p){                                   // icona rotonda stile "rada
 /* ---------- mappa ---------- */
 let stile = store("nav_stile") in PAL ? store("nav_stile") : "antracite";
 const map = new maplibregl.Map({container:"map", style:makeStyle(PAL[stile]), center:[12.5, 42.5], zoom:5, attributionControl:{compact:true}, maxPitch:65});
-let routeGJ = {type:"FeatureCollection", features:[]}, doneGJ = {type:"FeatureCollection", features:[]};
+const EMPTY = {type:"FeatureCollection", features:[]};
+let routeGJ = EMPTY, doneGJ = EMPTY, camsGJ = EMPTY;
 function overlays(){                                 // da rifare a ogni cambio di stile
   const p = PAL[stile];
+  if(!map.getSource("cams")) map.addSource("cams", {type:"geojson", data:camsGJ});
   POI.forEach(q => { const id = "poi-" + q.k; if(!map.hasImage(id)) map.addImage(id, blip(q), {pixelRatio:2});
-    if(!map.getLayer(id)) map.addLayer({id, type:"symbol", source:"o", "source-layer":"poi", minzoom:13, filter:q.f,
-      layout:{"icon-image":id, "icon-size":["interpolate",["linear"],["zoom"],13,.75,17,1.05], "visibility":poiOn[q.k] ? "visible" : "none",
+    if(map.getLayer(id)) return;
+    const L = {id, type:"symbol", minzoom:q.src ? 10 : 13,
+      layout:{"icon-image":id, "icon-size":["interpolate",["linear"],["zoom"],13,.75,17,1.05], "visibility":poiOn[q.k] ? "visible" : "none", "icon-allow-overlap":!!q.src,
         "text-field":["step", ["zoom"], "", 16, ["coalesce", ["get","name:it"], ["get","name"]]], "text-font":["Noto Sans Regular"], "text-size":11, "text-offset":[0, 1.6], "text-anchor":"top", "text-optional":true},
-      paint:{"text-color":q.col, "text-halo-color":p.bg, "text-halo-width":1.5}}); });
+      paint:{"text-color":q.col, "text-halo-color":p.bg, "text-halo-width":1.5}};
+    if(q.src) L.source = q.src; else Object.assign(L, {source:"o", "source-layer":"poi", filter:q.f});
+    map.addLayer(L); });
   if(!map.getSource("route")) map.addSource("route", {type:"geojson", data:routeGJ});
   if(!map.getSource("done")) map.addSource("done", {type:"geojson", data:doneGJ});
-  map.addLayer({id:"route-glow", type:"line", source:"route", paint:{"line-color":p.route[0], "line-width":18, "line-opacity":.35, "line-blur":6}, layout:{"line-cap":"round","line-join":"round"}}, "poi-" + POI[0].k);
-  map.addLayer({id:"route-line", type:"line", source:"route", paint:{"line-color":p.route[1], "line-width":7}, layout:{"line-cap":"round","line-join":"round"}}, "poi-" + POI[0].k);
-  map.addLayer({id:"route-done", type:"line", source:"done", paint:{"line-color":p.done, "line-width":7}, layout:{"line-cap":"round","line-join":"round"}}, "poi-" + POI[0].k);
+  const before = "poi-" + POI[1].k, LC = {"line-cap":"round","line-join":"round"};
+  map.addLayer({id:"route-glow", type:"line", source:"route", paint:{"line-color":p.route[0], "line-width":18, "line-opacity":.35, "line-blur":6}, layout:LC}, before);
+  map.addLayer({id:"route-line", type:"line", source:"route", paint:{"line-color":p.route[1], "line-width":7}, layout:LC}, before);
+  map.addLayer({id:"route-done", type:"line", source:"done", paint:{"line-color":p.done, "line-width":7}, layout:LC}, before);
 }
-map.on("style.load", overlays);
+map.on("style.load", overlays); if(location.hostname === "localhost") window.navMap = map;   // solo per le prove sul PC
 function setStile(t){
   stile = t; store("nav_stile", t);
   document.documentElement.classList.toggle("notte", t === "notte");
@@ -237,6 +284,13 @@ function setStile(t){
   map.setStyle(makeStyle(PAL[t]), {diff:false});
 }
 document.documentElement.classList.toggle("notte", stile === "notte");
+
+/* ---------- pannelli laterali ---------- */
+function panel(id, btn){ const o = $(id).style.display !== "block"; ["leg","setP"].forEach(x => $(x).style.display = "none"); ["bLeg","bSet"].forEach(x => $(x).classList.remove("on"));
+  if(o){ $(id).style.display = "block"; $(btn).classList.add("on"); } return o; }
+$("bLeg").addEventListener("click", () => panel("leg", "bLeg"));
+$("bSet").addEventListener("click", () => { if(panel("setP", "bSet")) drawSet(); });
+map.on("click", () => { ["leg","setP"].forEach(x => $(x).style.display = "none"); ["bLeg","bSet"].forEach(x => $(x).classList.remove("on")); });
 
 /* ---------- legenda ---------- */
 function drawLeg(){
@@ -247,15 +301,15 @@ function applyPoi(){ store("nav_poi", poiOn); POI.forEach(p => { if(map.getLayer
 $("legList").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(!b) return; poiOn[b.dataset.k] = !poiOn[b.dataset.k]; applyPoi(); });
 $("legAll").addEventListener("click", () => { POI.forEach(p => poiOn[p.k] = true); applyPoi(); });
 $("legNone").addEventListener("click", () => { POI.forEach(p => poiOn[p.k] = false); applyPoi(); });
-$("bLeg").addEventListener("click", () => { const o = $("leg").style.display !== "block"; $("leg").style.display = o ? "block" : "none"; $("bLeg").classList.toggle("on", o); });
 drawLeg();
 // tocco su un luogo: nome + "Portami qui"
 const popup = new maplibregl.Popup({closeButton:true, maxWidth:"260px", offset:16});
 POI.forEach(p => map.on("click", "poi-" + p.k, e => {
-  const f = e.features[0], nm = f.properties["name:it"] || f.properties.name || p.nome, ll = f.geometry.coordinates;
+  const f = e.features[0], ll = f.geometry.coordinates;
+  const nm = p.src ? "Autovelox" + (f.properties.max ? " · limite " + f.properties.max : "") : (f.properties["name:it"] || f.properties.name || p.nome);
   const d = document.createElement("div"); d.className = "pp";
-  d.innerHTML = "<b>" + esc(nm) + "</b><span>" + esc(p.nome) + "</span><button class='go'>Portami qui</button>";
-  d.querySelector("button").onclick = () => { popup.remove(); go({ll:[ll[1], ll[0]], name:nm}); };
+  d.innerHTML = "<b>" + esc(nm) + "</b><span>" + esc(p.nome) + "</span>" + (p.src ? "" : "<button class='go'>Portami qui</button>");
+  if(!p.src) d.querySelector("button").onclick = () => { popup.remove(); go({ll:[ll[1], ll[0]], name:nm}); };
   popup.setLngLat(ll).setDOMContent(d).addTo(map);
 }));
 
@@ -270,55 +324,51 @@ let meOn = false;
 
 /* ---------- stato ---------- */
 let pos = null, heading = 0, speed = 0, follow = true, voice = true, camUp = store("nav_cam") !== "nord";
-let route = null, coords = [], cum = [], steps = [], destLL = null, destName = "";
-let lastSpoken = {}, offCount = 0, lastReroute = 0, sim = null, wake = null, compass = null;
+let route = null, coords = [], cum = [], steps = [], limits = null, destLL = null, destName = "";
+let lastSpoken = {}, offCount = 0, lastReroute = 0, offSaid = false, sim = null, wake = null, lastPr = null;
+let opt = Object.assign({tolls:false, motorways:false}, store("nav_opt") || {});
 
 /* ---------- utilita' ---------- */
 const R = 6371000, rad = d => d * Math.PI / 180;
 function dist(a, b){const dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]);const h=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function bearing(a, b){const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0]));const x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
 const fmtD = m => m >= 1000 ? (m/1000).toFixed(m >= 10000 ? 0 : 1).replace(".", ",") + " km" : (m >= 100 ? Math.round(m/10)*10 : Math.max(0, Math.round(m))) + " m";
+const sayD = m => m >= 1000 ? fmtD(m).replace(" km", " chilometri").replace(",", " virgola ") : Math.round(m/50)*50 + " metri";
 const fmtT = s => { const m = Math.round(s/60); return m < 60 ? m + " min" : Math.floor(m/60) + " h " + String(m%60).padStart(2,"0"); };
+const fmtMB = b => b >= 1e9 ? (b/1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b/1e6)) + " MB";
 function toast(t, ms=2600){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms);}
-function say(t){ if(!voice || !("speechSynthesis" in window)) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="it-IT"; u.rate=1.02; speechSynthesis.speak(u);}catch(e){} }
+function say(t){ if(!voice || !("speechSynthesis" in window) || !t) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="it-IT"; u.rate=1.02; speechSynthesis.speak(u);}catch(e){} }
 const turnTo = (from, to, k) => { const d = ((to - from + 540) % 360) - 180; return (from + d * k + 360) % 360; };   // rotazione morbida
 const line = cs => ({type:"FeatureCollection", features:cs.length > 1 ? [{type:"Feature", geometry:{type:"LineString", coordinates:cs.map(c => [c[1], c[0]])}}] : []});
+const lc = s => s ? s[0].toLowerCase() + s.slice(1) : "";
+const clean = s => (s || "").replace(/\.\s+poi\s+/gi, ", poi ").replace(/\.$/, "");
+async function getJSON(u, ms, init){ const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try{ const r = await fetch(u, Object.assign({signal:ac.signal}, init || {})); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(t); } }
 
-/* ---------- indicazioni in italiano ---------- */
-const MOD = {"uturn":"fai inversione a U","sharp right":"svolta tutto a destra","right":"svolta a destra","slight right":"tieni la destra",
-  "straight":"prosegui dritto","slight left":"tieni la sinistra","left":"svolta a sinistra","sharp left":"svolta tutto a sinistra"};
+/* ---------- rete presente / assente ---------- */
+function drawNet(){ $("net").style.display = navigator.onLine ? "none" : "block"; }
+addEventListener("online", () => { drawNet(); loadCams(); }); addEventListener("offline", drawNet); drawNet();
+
+/* ---------- icone delle manovre ---------- */
 const ANG = {"uturn":180,"sharp right":135,"right":90,"slight right":40,"straight":0,"slight left":-40,"left":-90,"sharp left":-135};
-function phrase(st){
-  const m = st.maneuver, mod = m.modifier || "straight", t = m.type;
-  if(t === "depart") return "Parti";
-  if(t === "arrive") return "Sei arrivato a destinazione";
-  if(t === "roundabout" || t === "rotary") return "Alla rotonda prendi la " + (m.exit ? m.exit + "ª uscita" : "uscita");
-  if(t === "exit roundabout" || t === "exit rotary") return "Esci dalla rotonda";
-  if(t === "on ramp") return "Prendi la rampa " + (mod.includes("left") ? "a sinistra" : mod.includes("right") ? "a destra" : "");
-  if(t === "off ramp") return "Prendi l'uscita " + (mod.includes("left") ? "a sinistra" : "a destra");
-  if(t === "fork") return mod.includes("left") ? "Al bivio tieni la sinistra" : "Al bivio tieni la destra";
-  if(t === "merge") return "Immettiti " + (mod.includes("left") ? "a sinistra" : "a destra");
-  if(t === "end of road") return "In fondo alla strada " + (mod.includes("left") ? "svolta a sinistra" : "svolta a destra");
-  if(t === "continue" || t === "new name") return mod === "straight" ? "Prosegui dritto" : MOD[mod][0].toUpperCase() + MOD[mod].slice(1);
-  return MOD[mod] ? MOD[mod][0].toUpperCase() + MOD[mod].slice(1) : "Prosegui";
-}
-function icon(st){
-  const m = st.maneuver, t = m.type;
-  if(t === "arrive") return '<path d="M32 58 L16 32 A18 18 0 1 1 48 32 Z" fill="#ffad33"/><circle cx="32" cy="22" r="7" fill="#0d1222"/>';
-  if(t === "roundabout" || t === "rotary") return '<circle cx="32" cy="36" r="12" fill="none" stroke="#9aa6bf" stroke-width="6"/><path d="M32 60 V48" stroke="#f4f6fb" stroke-width="7" stroke-linecap="round"/><path d="M42 28 L54 14" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><text x="32" y="42" text-anchor="middle" font-family="Chakra Petch" font-weight="700" font-size="16" fill="#f4f6fb">' + (m.exit || "") + "</text>";
-  const a = ANG[m.modifier || "straight"] ?? 0;
+function icon(k){
+  if(k.t === "arrive") return '<path d="M32 58 L16 32 A18 18 0 1 1 48 32 Z" fill="#ffad33"/><circle cx="32" cy="22" r="7" fill="#0d1222"/>';
+  if(k.t === "roundabout") return '<circle cx="32" cy="36" r="12" fill="none" stroke="#9aa6bf" stroke-width="6"/><path d="M32 60 V48" stroke="#f4f6fb" stroke-width="7" stroke-linecap="round"/><path d="M42 28 L54 14" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><text x="32" y="42" text-anchor="middle" font-family="Chakra Petch" font-weight="700" font-size="16" fill="#f4f6fb">' + (k.exit || "") + "</text>";
+  const a = ANG[k.mod || "straight"] ?? 0;
   if(a === 180) return '<path d="M40 58 V26 A10 10 0 0 0 20 26 V40" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M11 34 L20 46 L29 34" fill="currentColor"/>';
   return '<path d="M32 60 V36" stroke="#f4f6fb" stroke-width="7" stroke-linecap="round"/><g transform="rotate(' + a + ' 32 36)"><path d="M32 36 V12" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M20 18 L32 4 L44 18 Z" fill="currentColor"/></g>';
 }
+// tipi di manovra di Valhalla -> icona
+const VT = {1:"straight",2:"right",3:"left",7:"straight",8:"straight",9:"slight right",10:"right",11:"sharp right",12:"uturn",13:"uturn",14:"sharp left",15:"left",16:"slight left",
+  17:"straight",18:"slight right",19:"slight left",20:"slight right",21:"slight left",22:"straight",23:"slight right",24:"slight left",25:"straight",27:"slight right",28:"straight",29:"straight",37:"slight right",38:"slight left"};
 
 /* ---------- ricerca: Photon mentre scrivi, Nominatim con Cerca ---------- */
 let sTimer = null, results = [], sTok = 0;
 $("q").addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(search, 350); });
 $("f").addEventListener("submit", e => { e.preventDefault(); search(true); });
-async function getJSON(u, ms){ const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
-  try{ const r = await fetch(u, {signal:ac.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(t); } }
 async function search(enter){
   const q = $("q").value.trim(); if(q.length < 3){ $("sugg").innerHTML = ""; return; }
+  if(!navigator.onLine){ $("sugg").innerHTML = '<li class="hint">Senza rete non posso cercare indirizzi. Usa i preferiti ★ o tocca un luogo sulla mappa.</li>'; return; }
   const tok = ++sTok, cc = map.getCenter(), c = pos || [cc.lat, cc.lng];
   if(enter === true){ clearTimeout(sTimer); $("sugg").innerHTML = '<li class="hint">Cerco…</li>'; }
   try{
@@ -345,14 +395,73 @@ async function search(enter){
 $("sugg").addEventListener("click", e => { const li = e.target.closest("li[data-i]"); if(li) go(results[+li.dataset.i]); });
 $("sugg").addEventListener("keydown", e => { if(e.key === "Enter"){ const li = e.target.closest("li[data-i]"); if(li) go(results[+li.dataset.i]); } });
 
-/* ---------- preferiti ---------- */
+/* ---------- preferiti e ultimo percorso ---------- */
 function favs(){ return store("nav_favs") || []; }
-function drawFavs(){ $("favs").innerHTML = favs().map((f, i) => '<button class="chip" data-f="' + i + '">★ ' + esc(f.name) + "</button>").join(""); }
-$("favs").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if(b) go(favs()[+b.dataset.f]); });
+function drawFavs(){
+  const last = store("nav_last");
+  $("favs").innerHTML = (last && !route ? '<button class="chip resume" data-last="1">↺ Riprendi: ' + esc(last.destName) + "</button>" : "") +
+    favs().map((f, i) => '<button class="chip" data-f="' + i + '">★ ' + esc(f.name) + "</button>").join("");
+}
+$("favs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; if(b.dataset.last) resume(); else go(favs()[+b.dataset.f]); });
 $("bFav").addEventListener("click", () => { if(!destLL) return; const l = favs(); if(!l.some(f => f.ll && dist(f.ll, destLL) < 30)){ l.push({name:destName, ll:destLL}); store("nav_favs", l); drawFavs(); } toast("Meta salvata nei preferiti"); });
 drawFavs();
 
-/* ---------- percorso (OSRM) ---------- */
+/* ---------- percorso: Valhalla (italiano + limiti), di riserva OSRM ---------- */
+function decode(s, p){ const f = 10 ** p, out = []; let i = 0, la = 0, lo = 0;
+  while(i < s.length){ let b, sh = 0, r = 0; do{ b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; }while(b >= 32); la += r & 1 ? ~(r >> 1) : r >> 1;
+    sh = 0; r = 0; do{ b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; }while(b >= 32); lo += r & 1 ? ~(r >> 1) : r >> 1; out.push([la / f, lo / f]); }
+  return out; }
+const VH = "https://valhalla1.openstreetmap.de";
+async function viaValhalla(){
+  const co = {auto:{use_tolls:opt.tolls ? 0 : 0.5, use_highways:opt.motorways ? 0 : 1}};
+  if(opt.tolls) co.auto.exclude_tolls = true;
+  const body = {locations:[{lat:pos[0], lon:pos[1], heading:speed > 2 ? Math.round(heading) : undefined}, {lat:destLL[0], lon:destLL[1]}], costing:"auto", costing_options:co,
+    directions_options:{language:"it-IT", units:"kilometers"}};
+  const j = await getJSON(VH + "/route", 15000, {method:"POST", body:JSON.stringify(body)});
+  const L = j.trip.legs[0], cs = decode(L.shape, 6);
+  return {src:"valhalla", shape:L.shape, coords:cs, duration:j.trip.summary.time, distance:j.trip.summary.length * 1000,
+    steps:L.maneuvers.map(m => ({idx:m.begin_shape_index,
+      k:[4,5,6].includes(m.type) ? {t:"arrive"} : m.type === 26 ? {t:"roundabout", exit:m.roundabout_exit_count} : {t:"turn", mod:VT[m.type] || "straight"},
+      text:clean(m.instruction), alert:clean(m.verbal_transition_alert_instruction || m.verbal_pre_transition_instruction), pre:clean(m.verbal_pre_transition_instruction),
+      arrive:[4,5,6].includes(m.type)}))};
+}
+async function speedLimits(r){                           // limiti strada per strada, a pezzi per i viaggi lunghi
+  const out = new Array(Math.max(0, r.coords.length - 1)).fill(0), N = 3000;
+  for(let s = 0; s < r.coords.length - 1; s += N - 1){
+    const part = r.coords.slice(s, s + N).map(c => ({lat:c[0], lon:c[1]}));
+    const j = await getJSON(VH + "/trace_attributes", 20000, {method:"POST", body:JSON.stringify({shape:part, shape_match:"edge_walk", costing:"auto",
+      filters:{attributes:["edge.speed_limit","edge.begin_shape_index","edge.end_shape_index"], action:"include"}})});
+    (j.edges || []).forEach(e => { const v = e.speed_limit > 0 && e.speed_limit < 200 ? e.speed_limit : 0; for(let i = s + e.begin_shape_index; i < s + e.end_shape_index && i < out.length; i++) out[i] = v; });
+  }
+  return out;
+}
+const MOD = {"uturn":"fai inversione a U","sharp right":"svolta tutto a destra","right":"svolta a destra","slight right":"tieni la destra",
+  "straight":"prosegui dritto","slight left":"tieni la sinistra","left":"svolta a sinistra","sharp left":"svolta tutto a sinistra"};
+function phrase(st){
+  const m = st.maneuver, mod = m.modifier || "straight", t = m.type, cap = s => s[0].toUpperCase() + s.slice(1);
+  if(t === "depart") return "Parti";
+  if(t === "arrive") return "Sei arrivato a destinazione";
+  if(t === "roundabout" || t === "rotary") return "Alla rotonda prendi la " + (m.exit ? m.exit + "ª uscita" : "uscita");
+  if(t === "exit roundabout" || t === "exit rotary") return "Esci dalla rotonda";
+  if(t === "on ramp") return "Prendi la rampa " + (mod.includes("left") ? "a sinistra" : mod.includes("right") ? "a destra" : "");
+  if(t === "off ramp") return "Prendi l'uscita " + (mod.includes("left") ? "a sinistra" : "a destra");
+  if(t === "fork") return mod.includes("left") ? "Al bivio tieni la sinistra" : "Al bivio tieni la destra";
+  if(t === "merge") return "Immettiti " + (mod.includes("left") ? "a sinistra" : "a destra");
+  if(t === "end of road") return "In fondo alla strada " + (mod.includes("left") ? "svolta a sinistra" : "svolta a destra");
+  return MOD[mod] ? cap(MOD[mod]) : "Prosegui";
+}
+async function viaOSRM(){
+  const u = "https://router.project-osrm.org/route/v1/driving/" + pos[1] + "," + pos[0] + ";" + destLL[1] + "," + destLL[0] + "?overview=full&geometries=geojson&steps=true" + (opt.tolls || opt.motorways ? "&exclude=" + [opt.tolls && "toll", opt.motorways && "motorway"].filter(Boolean).join(",") : "");
+  const j = await getJSON(u, 15000);
+  if(j.code !== "Ok" || !j.routes.length) throw new Error(j.code);
+  const r = j.routes[0], cs = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  return {src:"osrm", coords:cs, duration:r.duration, distance:r.distance,
+    steps:r.legs[0].steps.map(st => { const ml = [st.maneuver.location[1], st.maneuver.location[0]]; let bi = 0, bd = 1e9;
+      cs.forEach((c, i) => { const d = dist(c, ml); if(d < bd){ bd = d; bi = i; } });
+      const t = st.maneuver.type, road = st.name || st.ref || "", text = phrase(st) + (road && t !== "arrive" ? " su " + road : "");
+      return {idx:bi, k:t === "arrive" ? {t:"arrive"} : (t === "roundabout" || t === "rotary") ? {t:"roundabout", exit:st.maneuver.exit} : {t:"turn", mod:st.maneuver.modifier || "straight"},
+        text, alert:text, pre:text, arrive:t === "arrive"}; })};
+}
 async function go(r){
   destLL = r.ll; destName = r.name; $("sugg").innerHTML = ""; $("q").value = r.name;
   if(!pos){ const c = map.getCenter(); pos = [c.lat, c.lng]; toast("GPS non disponibile: parto dal centro della mappa"); placeMe(); }
@@ -360,43 +469,64 @@ async function go(r){
 }
 function setRoute(){ routeGJ = line(coords); if(map.getSource("route")) map.getSource("route").setData(routeGJ); }
 function setDone(cs){ doneGJ = line(cs); if(map.getSource("done")) map.getSource("done").setData(doneGJ); }
+function useRoute(r, first){
+  route = {duration:r.duration, distance:r.distance, src:r.src};
+  coords = r.coords; limits = r.limits || null;
+  cum = [0]; for(let i = 1; i < coords.length; i++) cum.push(cum[i-1] + dist(coords[i-1], coords[i]));
+  steps = r.steps.map(s => Object.assign({at:cum[Math.min(s.idx, cum.length - 1)]}, s));
+  setRoute(); setDone([]);
+  flag.setLngLat([destLL[1], destLL[0]]).addTo(map);
+  lastSpoken = {}; offSaid = false; offCount = 0;
+  document.documentElement.classList.add("navigando");
+  $("search").style.display = "none"; $("info").style.display = "block"; $("turn").style.display = "block"; $("speedo").style.display = "block";
+  $("dest").textContent = "Verso: " + destName + (r.src === "osrm" ? " · percorso di riserva (senza limiti di velocità)" : "");
+  $("dlRoute").disabled = false;
+  if(first){
+    const lo = coords.map(c => c[1]), la = coords.map(c => c[0]);
+    follow = false; map.fitBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], {padding:{top:140, bottom:190, left:50, right:80}, bearing:0, pitch:0, duration:900});
+    setTimeout(() => { follow = true; placeMe(); update(); }, 2800);
+  }
+  update();
+}
+function saveLast(r){ store("nav_last", {destLL, destName, t:Date.now(), r:{src:r.src, coords:r.coords.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]), duration:r.duration, distance:r.distance, steps:r.steps, limits:r.limits}}); }
+let calcBusy = false;
 async function calc(first){
-  lastReroute = Date.now();
+  if(calcBusy) return; calcBusy = true; lastReroute = Date.now();
   try{
-    const u = "https://router.project-osrm.org/route/v1/driving/" + pos[1] + "," + pos[0] + ";" + destLL[1] + "," + destLL[0] + "?overview=full&geometries=geojson&steps=true";
-    const j = await getJSON(u, 15000);
-    if(j.code !== "Ok" || !j.routes.length) throw new Error(j.code);
-    route = j.routes[0];
-    coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
-    cum = [0]; for(let i = 1; i < coords.length; i++) cum.push(cum[i-1] + dist(coords[i-1], coords[i]));
-    steps = route.legs[0].steps.map(st => { const ml = [st.maneuver.location[1], st.maneuver.location[0]];
-      let bi = 0, bd = 1e9; coords.forEach((c, i) => { const d = dist(c, ml); if(d < bd){ bd = d; bi = i; } });
-      return {st, at:cum[bi], text:phrase(st), road:st.name || st.ref || ""}; });
-    setRoute(); setDone([]);
-    flag.setLngLat([destLL[1], destLL[0]]).addTo(map);
-    lastSpoken = {};
-    $("search").style.display = "none"; $("info").style.display = "block"; $("turn").style.display = "block"; $("speedo").style.display = "block";
-    $("dest").textContent = "Verso: " + destName;
-    if(first){
-      const lo = coords.map(c => c[1]), la = coords.map(c => c[0]);
-      follow = false; map.fitBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], {padding:{top:140, bottom:190, left:50, right:80}, bearing:0, pitch:0, duration:900});
-      setTimeout(() => { follow = true; placeMe(); update(); }, 2800);
-      say("Percorso calcolato. " + fmtT(route.duration).replace("min", "minuti") + ".");
+    if(!navigator.onLine) throw new Error("offline");
+    let r; try{ r = await viaValhalla(); }catch(e){ r = await viaOSRM(); }
+    useRoute(r, first); saveLast(r);
+    if(first){ say("Percorso calcolato. " + fmtT(route.duration).replace("min", "minuti").replace(" h ", " ore e ") + ".");
       try{ wake = await navigator.wakeLock?.request("screen"); }catch(e){} }
-    else toast("Nuovo percorso");
-    update();
-  }catch(e){ toast("Percorso non trovato: riprova o scegli un'altra meta", 3500); }
+    else { toast("Nuovo percorso"); }
+    if(r.src === "valhalla") speedLimits(r).then(l => { if(coords === r.coords){ limits = r.limits = l; saveLast(r); update(); } }).catch(() => {});
+    camsNear(r.coords);
+  }catch(e){
+    if(!navigator.onLine || e.message === "offline"){
+      if(first) toast("Senza rete non posso calcolare un percorso nuovo. Se l'avevi già fatto, usa «↺ Riprendi».", 4500);
+      else if(!offSaid){ offSaid = true; say("Sei fuori percorso. Senza rete non posso ricalcolare: torna sulla linea colorata."); toast("Fuori percorso: torna sulla linea colorata", 4000); }
+    } else toast("Percorso non trovato: riprova o scegli un'altra meta", 3500);
+  }
+  calcBusy = false;
+}
+function resume(){
+  const l = store("nav_last"); if(!l) return;
+  destLL = l.destLL; destName = l.destName;
+  if(navigator.onLine && pos){ calc(true); return; }      // con la rete: ricalcolo da dove sei
+  useRoute(l.r, true); toast("Percorso ripreso dalla memoria del telefono", 3000);
 }
 function stop(){
-  route = null; stopSim(); coords = []; setRoute(); setDone([]); flag.remove();
+  route = null; stopSim(); coords = []; limits = null; setRoute(); setDone([]); flag.remove();
+  document.documentElement.classList.remove("navigando");
   $("search").style.display = "block"; $("info").style.display = "none"; $("turn").style.display = "none"; $("then").style.display = "none";
-  try{ wake && wake.release(); }catch(e){} speechSynthesis?.cancel?.(); placeMe();
+  $("limit").style.display = "none"; $("speedo").classList.remove("over"); $("dlRoute").disabled = true; $("camAl").style.display = "none"; if(speed < 2) $("speedo").style.display = "none";
+  try{ wake && wake.release(); }catch(e){} speechSynthesis?.cancel?.(); drawFavs(); placeMe();
 }
 $("bStop").addEventListener("click", stop);
 
 /* ---------- aggiornamento a ogni posizione ---------- */
 function along(p){
-  let best = {d:1e9, s:0, i:0};
+  let best = {d:1e9, s:0, i:1, q:coords[0]};
   for(let i = 1; i < coords.length; i++){
     const a = coords[i-1], b = coords[i], k = Math.cos(rad(a[0]));
     const bx = (b[1]-a[1])*k, by = b[0]-a[0], px = (p[1]-a[1])*k, py = p[0]-a[0];
@@ -407,26 +537,157 @@ function along(p){
   return best;
 }
 function update(){
-  if(!route || !pos) return;
-  const pr = along(pos), left = cum[cum.length-1] - pr.s;
+  if(!route || !pos || coords.length < 2) return;
+  const pr = along(pos), left = cum[cum.length-1] - pr.s; lastPr = pr;
   setDone(coords.slice(0, pr.i).concat([pr.q]));
-  if(pr.d > 45){ if(++offCount >= 3 && Date.now() - lastReroute > 12000 && !sim){ offCount = 0; say("Ricalcolo il percorso"); calc(false); return; } } else offCount = 0;
-  if(left < 25){ $("tIco").innerHTML = icon({maneuver:{type:"arrive"}}); $("tDist").textContent = "Arrivato"; $("tTxt").textContent = destName; $("tRoad").textContent = "";
-    if(!lastSpoken.arr){ lastSpoken.arr = 1; say("Sei arrivato a destinazione"); toast("🏁 Sei arrivato!"); stopSim(); } return; }
+  if(pr.d > 45){ if(++offCount >= 3 && Date.now() - lastReroute > 12000 && !sim){ offCount = 0; if(navigator.onLine) say("Ricalcolo il percorso"); calc(false); return; } } else { offCount = 0; offSaid = false; }
+  // limite di velocita' del tratto in cui sei
+  const lim = limits ? limits[pr.i - 1] : 0, kmh = speed * 3.6;
+  $("limit").style.display = lim ? "grid" : "none"; $("limit").textContent = lim || "";
+  $("speedo").classList.toggle("over", !!lim && kmh > lim + 3);
+  if(left < 25){ $("tIco").innerHTML = icon({t:"arrive"}); $("tDist").textContent = "Arrivato"; $("tTxt").textContent = destName; $("then").style.display = "none";
+    if(!lastSpoken.arr){ lastSpoken.arr = 1; say("Sei arrivato a destinazione"); toast("🏁 Sei arrivato!"); stopSim(); store("nav_last", null); } return; }
   let k = steps.findIndex(s => s.at > pr.s + 8); if(k < 0) k = steps.length - 1;
   const nx = steps[k], dn = nx.at - pr.s;
-  $("tIco").innerHTML = icon(nx.st); $("tDist").textContent = fmtD(dn); $("tTxt").textContent = nx.text;
-  $("tRoad").textContent = nx.road ? (nx.st.maneuver.type === "arrive" ? "" : "su " + nx.road) : "";
+  $("tIco").innerHTML = icon(nx.k); $("tDist").textContent = fmtD(dn); $("tTxt").textContent = nx.text;
   const n2 = steps[k+1];
-  if(n2 && n2.at - nx.at < 250){ $("then").style.display = "block"; $("then").textContent = "Poi: " + n2.text.toLowerCase(); } else $("then").style.display = "none";
-  const key = k + "|", road = nx.road && nx.st.maneuver.type !== "arrive" ? " su " + nx.road : "";
-  if(dn < 700 && dn > 400 && !lastSpoken[key+"far"]){ lastSpoken[key+"far"] = 1; say("Tra " + fmtD(dn).replace("m", "metri") + ", " + nx.text.toLowerCase() + road); }
-  else if(dn <= 180 && dn > 45 && !lastSpoken[key+"near"]){ lastSpoken[key+"near"] = 1; say("Tra " + Math.round(dn/10)*10 + " metri, " + nx.text.toLowerCase()); }
-  else if(dn <= 45 && !lastSpoken[key+"now"]){ lastSpoken[key+"now"] = 1; say(nx.text + road); }
+  if(n2 && n2.at - nx.at < 250){ $("then").style.display = "block"; $("then").textContent = "Poi: " + lc(n2.text); } else $("then").style.display = "none";
+  // voce: lontano (in base alla velocita'), vicino, adesso
+  const far = Math.max(500, Math.min(1500, kmh * 18));
+  if(dn < far && dn > far * .55 && !lastSpoken[k+"f"]){ lastSpoken[k+"f"] = 1; say("Tra " + sayD(dn) + ", " + lc(nx.alert)); }
+  else if(dn <= 160 && dn > 45 && !lastSpoken[k+"n"]){ lastSpoken[k+"n"] = 1; say("Tra " + sayD(dn) + ", " + lc(nx.alert)); }
+  else if(dn <= 45 && !lastSpoken[k+"a"]){ lastSpoken[k+"a"] = 1; say(nx.pre); }
   const secLeft = route.duration * left / route.distance;
   $("km").textContent = fmtD(left); $("rem").textContent = fmtT(secLeft);
   const eta = new Date(Date.now() + secLeft*1000); $("arr").textContent = String(eta.getHours()).padStart(2,"0") + ":" + String(eta.getMinutes()).padStart(2,"0");
 }
+
+/* ---------- autovelox fissi (OpenStreetMap) ---------- */
+let cams = store("nav_cams") || {t:0, l:[]};          // l: [lat, lon, limite]
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+function setCams(){ camsGJ = {type:"FeatureCollection", features:cams.l.map(c => ({type:"Feature", properties:{max:c[2] || 0}, geometry:{type:"Point", coordinates:[c[1], c[0]]}}))};
+  if(map.getSource("cams")) map.getSource("cams").setData(camsGJ); }
+function addCams(list, t){ const seen = new Set(cams.l.map(c => c[0].toFixed(5) + "," + c[1].toFixed(5)));
+  list.forEach(c => { const k = c[0].toFixed(5) + "," + c[1].toFixed(5); if(!seen.has(k)){ seen.add(k); cams.l.push(c); } });
+  if(t) cams.t = t; store("nav_cams", cams); setCams(); drawCamInfo(); }
+async function overpass(bbox){
+  const q = '[out:json][timeout:90];node["highway"="speed_camera"](' + bbox.join(",") + ");out;";
+  for(const m of OVERPASS){
+    try{ const j = await getJSON(m, 100000, {method:"POST", body:"data=" + encodeURIComponent(q), headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+      if(j.elements) return j.elements.map(n => [+n.lat.toFixed(6), +n.lon.toFixed(6), parseInt(n.tags && n.tags.maxspeed) || 0]); }catch(e){}
+  }
+  throw new Error("overpass");
+}
+let camsLoading = false;
+async function loadCams(force){                       // tutta Italia, una volta a settimana
+  if(camsLoading || !navigator.onLine) return; if(!force && cams.l.length && Date.now() - cams.t < 7 * 864e5) return;
+  camsLoading = true; drawCamInfo();
+  try{ // prima l'elenco gia' pronto pubblicato insieme all'app, poi il servizio in diretta
+    try{ const j = await getJSON("cams.json", 15000); if(j.l && j.l.length){ addCams(j.l, Math.max(cams.t, j.t || 0)); } }catch(e){}
+    if(force || !cams.l.length || Date.now() - cams.t > 7 * 864e5){ addCams(await overpass([35.2, 6.5, 47.2, 18.7]), Date.now()); }
+  }catch(e){ if(force) toast("Servizio autovelox occupato: riprovo più tardi", 3500); }
+  camsLoading = false; drawCamInfo();
+}
+function camsNear(cs){                                   // fuori dall'Italia: autovelox lungo il percorso
+  if(!navigator.onLine) return; const la = cs.map(c => c[0]), lo = cs.map(c => c[1]);
+  const b = [Math.min(...la) - .05, Math.min(...lo) - .05, Math.max(...la) + .05, Math.max(...lo) + .05];
+  if(b[0] >= 35.2 && b[1] >= 6.5 && b[2] <= 47.2 && b[3] <= 18.7) return;
+  if((b[2]-b[0]) * (b[3]-b[1]) > 60) return;            // area troppo grande per una sola richiesta
+  overpass(b).then(l => addCams(l)).catch(() => {});
+}
+function drawCamInfo(){ $("camInfo").textContent = camsLoading ? "Scarico l'elenco…" : cams.l.length ? cams.l.length + " autovelox in memoria" + (cams.t ? " (aggiornati il " + new Date(cams.t).toLocaleDateString("it-IT") + ")" : "") + ". Solo quelli fissi segnati su OpenStreetMap: i mobili e le pattuglie non ci sono." : "Elenco non ancora scaricato."; }
+$("camUpd").addEventListener("click", () => loadCams(true));
+let camSaid = {};
+function checkCams(){
+  if(!pos || !cams.l.length || !poiOn.cam){ $("camAl").style.display = "none"; return; }
+  let best = null;
+  for(const c of cams.l){
+    if(Math.abs(c[0] - pos[0]) > .012 || Math.abs(c[1] - pos[1]) > .016) continue;
+    let d = dist(pos, c); if(d > 800 || d < 5) continue;
+    if(route && coords.length > 1){ const pc = along(c); if(pc.d > 30 || !lastPr || pc.s < lastPr.s) continue; d = pc.s - lastPr.s; if(d > 800) continue; }   // distanza lungo la strada
+    else { const db = Math.abs(((bearing(pos, c) - heading + 540) % 360) - 180); if(db > 35 || speed < 3) continue; }
+    if(!best || d < best.d) best = {d, c};
+  }
+  const el = $("camAl"); el.classList.toggle("free", !route);
+  if(!best){ el.style.display = "none"; return; }
+  el.style.display = "flex"; $("camTxt").textContent = "AUTOVELOX tra " + fmtD(best.d) + (best.c[2] ? " · limite " + best.c[2] : "");
+  const key = best.c[0] + "," + best.c[1];
+  if(best.d < 600 && !camSaid[key]){ camSaid[key] = Date.now(); say("Attenzione, autovelox tra " + sayD(best.d) + (best.c[2] ? ", limite " + best.c[2] : "")); }
+}
+setCams(); drawCamInfo();
+map.once("load", () => setTimeout(loadCams, 3000));
+
+/* ---------- mappe offline ---------- */
+const TKEY = k => "https://tiles.openfreemap.org/planet/" + k + ".pbf";      // stessa chiave del file sw.js
+const lon2x = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
+const lat2y = (lat, z) => { const r = rad(lat); return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+function tilesBox(b, z0, z1, set){ for(let z = z0; z <= z1; z++){ const x0 = lon2x(b[0], z), x1 = lon2x(b[2], z), y0 = lat2y(b[3], z), y1 = lat2y(b[1], z);
+  for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++) set.add(z + "/" + x + "/" + y); } return set; }
+function tilesRoute(cs, set){
+  const pts = []; for(let i = 1; i < cs.length; i++){ const a = cs[i-1], b = cs[i], n = Math.max(1, Math.ceil(dist(a, b) / 400)); for(let j = 0; j < n; j++) pts.push([a[0] + (b[0]-a[0]) * j / n, a[1] + (b[1]-a[1]) * j / n]); }
+  pts.push(cs[cs.length - 1]);
+  for(let z = 8; z <= 14; z++){ const r = z >= 12 ? 1 : 0; let last = "";
+    for(const p of pts){ const x = lon2x(p[1], z), y = lat2y(p[0], z), k = x + "/" + y; if(k === last) continue; last = k;
+      for(let dx = -r; dx <= r; dx++) for(let dy = -r; dy <= r; dy++) set.add(z + "/" + (x + dx) + "/" + (y + dy)); } }
+  const la = cs.map(c => c[0]), lo = cs.map(c => c[1]); return tilesBox([Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)], 5, 7, set);
+}
+const AVG = () => (store("nav_avg") || 45000);          // byte medi per tessera (si aggiusta scaricando)
+const MAXT = 25000;
+function zoneSet(){ const b = map.getBounds(); return tilesBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], 5, 14, new Set()); }
+let dl = null;
+async function download(set, name){
+  if(dl) return; if(!navigator.onLine){ toast("Serve la rete per scaricare le mappe"); return; }
+  if(!("caches" in window)){ toast("Questo browser non permette di salvare le mappe"); return; }
+  if(set.size > MAXT){ toast("Zona troppo grande: avvicina la mappa (massimo circa " + fmtMB(MAXT * AVG()) + ")", 4000); return; }
+  const tpl = (map.getSource("o") && map.getSource("o").tiles || [])[0]; if(!tpl){ toast("Mappa non ancora pronta, riprova tra un attimo"); return; }
+  try{ await navigator.storage?.persist?.(); }catch(e){}
+  const cache = await caches.open("nav-tiles"), list = [...set]; let i = 0, done = 0, bytes = 0, got = 0, fail = 0;
+  dl = {stop:false}; $("dlBar").style.display = "block"; $("dlZone").textContent = "■ Ferma"; $("dlZone").disabled = false; $("dlRoute").disabled = true;
+  const show = () => { $("dlBar").firstElementChild.style.width = (done / list.length * 100).toFixed(1) + "%"; $("dlMsg").textContent = "Scarico " + done + " di " + list.length + " pezzi di mappa · " + fmtMB(bytes); };
+  async function worker(){
+    while(i < list.length && !dl.stop){ const k = list[i++];
+      try{ if(!(await cache.match(TKEY(k)))){ const [z, x, y] = k.split("/");
+          const r = await fetch(tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y) + "?dl=1");
+          if(r.ok){ const b = await r.blob(); bytes += b.size; got++; await cache.put(TKEY(k), new Response(b, {headers:{"Content-Type":"application/x-protobuf"}})); }
+          else if(r.status !== 404 && r.status !== 204) fail++; } }
+      catch(e){ fail++; if(!navigator.onLine) dl.stop = true; }
+      done++; if(done % 10 === 0) show(); }
+  }
+  // caratteri delle scritte (servono anche senza rete)
+  ["Noto Sans Regular", "Noto Sans Bold"].forEach(f => ["0-255", "256-511", "8192-8447"].forEach(r => fetch("https://tiles.openfreemap.org/fonts/" + encodeURIComponent(f) + "/" + r + ".pbf").catch(() => {})));
+  fetch("https://tiles.openfreemap.org/planet").catch(() => {});
+  await Promise.all(Array.from({length:6}, worker)); show();
+  if(got > 20) store("nav_avg", Math.round(bytes / got));
+  const stopped = dl.stop; dl = null;
+  $("dlZone").textContent = "⬇ Scarica la zona che vedi"; $("dlRoute").disabled = !route; $("dlBar").style.display = "none";
+  if(done){ const z = store("nav_zones") || []; z.unshift({name, n:list.length, d:Date.now()}); store("nav_zones", z.slice(0, 30)); }
+  $("dlMsg").textContent = (stopped ? "Fermato: " : "Fatto: ") + done + " pezzi pronti" + (fail ? ", " + fail + " non riusciti (riprova per completarli)" : "") + ".";
+  drawSet();
+}
+$("dlZone").addEventListener("click", async () => {
+  if(dl){ dl.stop = true; return; }
+  const c = map.getCenter(); let name = "Zona " + c.lat.toFixed(2) + ", " + c.lng.toFixed(2);
+  try{ if(navigator.onLine){ const j = await getJSON("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=it&lat=" + c.lat + "&lon=" + c.lng, 5000); const a = j.address || {}; name = a.city || a.town || a.village || a.county || a.state || name; } }catch(e){}
+  download(zoneSet(), name);
+});
+$("dlRoute").addEventListener("click", () => { if(coords.length > 1) download(tilesRoute(coords, new Set()), "Percorso verso " + destName); });
+$("dlDel").addEventListener("click", async () => {
+  if(!confirm("Eliminare tutte le mappe scaricate dal telefono? Per riaverle andranno riscaricate con la rete.")) return;
+  await caches.delete("nav-tiles"); await caches.delete("nav-recenti"); store("nav_zones", []); $("dlMsg").textContent = "Mappe eliminate."; drawSet();
+});
+function drawEst(){ if($("setP").style.display !== "block") return; const n = zoneSet().size;
+  $("dlEst").textContent = n > MAXT ? "Zona troppo grande: avvicina la mappa" : "Zona che vedi: circa " + fmtMB(n * AVG()) + " (" + n + " pezzi)"; }
+map.on("moveend", drawEst);
+async function drawSet(){
+  drawEst(); drawCamInfo();
+  const z = store("nav_zones") || [];
+  $("zones").innerHTML = z.map(x => '<div class="zone"><span>' + esc(x.name) + "</span><span>" + new Date(x.d).toLocaleDateString("it-IT") + "</span></div>").join("");
+  try{ const e = await navigator.storage.estimate(); $("space").textContent = "Spazio usato dall'app: " + fmtMB(e.usage) + (e.quota ? " su " + fmtMB(e.quota) + " disponibili" : ""); }catch(e){ $("space").textContent = ""; }
+  $("optList").innerHTML = [["tolls", "Evita pedaggi", "💶"], ["motorways", "Evita autostrade", "🛣"]].map(o =>
+    '<button class="li" data-o="' + o[0] + '" aria-pressed="' + !!opt[o[0]] + '"><span class="ic" style="border-color:#9aa6bf">' + o[2] + '</span><span class="nm">' + o[1] + '</span><span class="sw"></span></button>').join("");
+}
+$("optList").addEventListener("click", e => { const b = e.target.closest("[data-o]"); if(!b) return; opt[b.dataset.o] = !opt[b.dataset.o]; store("nav_opt", opt); drawSet();
+  if(route && navigator.onLine){ toast("Ricalcolo con le nuove opzioni"); calc(false); } });
 
 /* ---------- la mia posizione e la telecamera ---------- */
 function camera(fast){
@@ -449,9 +710,11 @@ function onPos(p){
   const gh = p.coords.heading;
   if(speed > 1.5 && gh != null && !isNaN(gh)) heading = turnTo(heading, gh, .6);           // in movimento: direzione del GPS
   else if(pos && dist(pos, np) > 6) heading = turnTo(heading, bearing(pos, np), .6);       // oppure dallo spostamento
-  pos = np;
+  const first = !pos; pos = np;
   $("gpsMsg").textContent = "Posizione trovata (± " + Math.round(p.coords.accuracy) + " m)";
-  placeMe(); update();
+  if(speed > 2) $("speedo").style.display = "block";
+  placeMe(); update(); checkCams();
+  if(first) drawFavs();
 }
 if("geolocation" in navigator){
   navigator.geolocation.watchPosition(onPos, e => { $("gpsMsg").textContent = "GPS non disponibile (" + (e.code === 1 ? "permesso negato" : "nessun segnale") + "). Puoi comunque cercare una meta e simulare."; },
@@ -463,7 +726,7 @@ function onCompass(e){
   if(h == null || sim || speed > 2) return;
   h = (h + (screen.orientation?.angle || 0)) % 360;
   if(Math.abs(((h - heading + 540) % 360) - 180) < 4) return;
-  heading = turnTo(heading, h, .35); compass = Date.now();
+  heading = turnTo(heading, h, .35);
   if(pos){ me.setRotation(heading); if(follow && camUp && !route) map.easeTo({bearing:heading, duration:200}); }
 }
 let compassAsked = false;
@@ -484,19 +747,21 @@ $("bStile").addEventListener("click", () => { setStile(stile === "antracite" ? "
 $("bVoice").addEventListener("click", () => { voice = !voice; $("bVoice").textContent = voice ? "🔊" : "🔇"; $("bVoice").classList.toggle("on", voice); if(!voice) speechSynthesis?.cancel?.(); else say("Voce attiva"); });
 
 /* ---------- simulazione di guida ---------- */
-function stopSim(){ if(sim){ clearInterval(sim.t); sim = null; $("bSim").textContent = "▶ Simula guida"; } }
+function stopSim(){ if(sim){ clearInterval(sim.t); sim = null; speed = 0; $("spN").textContent = 0; $("spArc").setAttribute("stroke-dasharray", "0 999"); $("bSim").textContent = "▶ Simula guida"; } }
 $("bSim").addEventListener("click", () => {
   if(sim){ stopSim(); return; }
   if(!route) return;
   sim = {s:along(pos).s, t:setInterval(() => {
     const total = cum[cum.length-1];
     const nx = steps.find(x => x.at > sim.s + 5), dn = nx ? nx.at - sim.s : 999;
-    const v = dn < 60 ? 9 : dn < 200 ? 14 : 22; speed = v;
-    sim.s = Math.min(total, sim.s + v*2.5*0.25);   // 2,5 volte piu' veloce del reale
     let i = cum.findIndex(c => c >= sim.s); if(i < 1) i = 1;
+    const lim = limits && limits[i-1] ? limits[i-1] / 3.6 : 22;
+    const v = dn < 60 ? 9 : dn < 200 ? Math.min(14, lim) : lim; speed = v;
+    sim.s = Math.min(total, sim.s + v*2.5*0.25);   // 2,5 volte piu' veloce del reale
+    i = cum.findIndex(c => c >= sim.s); if(i < 1) i = 1;
     const a = coords[i-1], b = coords[i], t = (sim.s - cum[i-1]) / ((cum[i] - cum[i-1]) || 1);
     heading = turnTo(heading, bearing(a, b), .35); pos = [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t];
-    placeMe(true); update();
+    placeMe(true); update(); checkCams();
   }, 250)};
   follow = true; $("bCenter").classList.remove("on"); $("bSim").textContent = "■ Ferma simulazione";
 });
