@@ -490,8 +490,8 @@ function useRoute(r, first){
 }
 function saveLast(r){ store("nav_last", {destLL, destName, t:Date.now(), r:{src:r.src, coords:r.coords.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]), duration:r.duration, distance:r.distance, steps:r.steps, limits:r.limits}}); }
 let calcBusy = false;
-async function calc(first){
-  if(calcBusy) return; calcBusy = true; lastReroute = Date.now();
+async function calc(first, quiet){
+  if(calcBusy) return false; calcBusy = true; lastReroute = Date.now(); let ok = false;
   try{
     if(!navigator.onLine) throw new Error("offline");
     let r; try{ r = await viaValhalla(); }catch(e){ r = await viaOSRM(); }
@@ -500,20 +500,20 @@ async function calc(first){
       try{ wake = await navigator.wakeLock?.request("screen"); }catch(e){} }
     else { toast("Nuovo percorso"); }
     if(r.src === "valhalla") speedLimits(r).then(l => { if(coords === r.coords){ limits = r.limits = l; saveLast(r); update(); } }).catch(() => {});
-    camsNear(r.coords);
-  }catch(e){
+    camsNear(r.coords); ok = true;
+  }catch(e){ if(quiet){ calcBusy = false; return false; }
     if(!navigator.onLine || e.message === "offline"){
       if(first) toast("Senza rete non posso calcolare un percorso nuovo. Se l'avevi già fatto, usa «↺ Riprendi».", 4500);
       else if(!offSaid){ offSaid = true; say("Sei fuori percorso. Senza rete non posso ricalcolare: torna sulla linea colorata."); toast("Fuori percorso: torna sulla linea colorata", 4000); }
     } else toast("Percorso non trovato: riprova o scegli un'altra meta", 3500);
   }
-  calcBusy = false;
+  calcBusy = false; return ok;
 }
-function resume(){
+async function resume(){
   const l = store("nav_last"); if(!l) return;
   destLL = l.destLL; destName = l.destName;
-  if(navigator.onLine && pos){ calc(true); return; }      // con la rete: ricalcolo da dove sei
-  useRoute(l.r, true); toast("Percorso ripreso dalla memoria del telefono", 3000);
+  if(navigator.onLine && pos && await calc(true, true)) return;   // con la rete: ricalcolo da dove sei
+  useRoute(l.r, true); toast("Percorso ripreso dalla memoria del telefono", 3000);   // senza rete (o rete che non risponde): quello salvato
 }
 function stop(){
   route = null; stopSim(); coords = []; limits = null; setRoute(); setDone([]); flag.remove();
