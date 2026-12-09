@@ -513,6 +513,7 @@ async function resume(){
   const l = store("nav_last"); if(!l) return;
   destLL = l.destLL; destName = l.destName;
   if(navigator.onLine && pos && await calc(true, true)) return;   // con la rete: ricalcolo da dove sei
+  if(!pos){ pos = l.r.coords[0]; placeMe(); }                       // senza GPS: dall'inizio del percorso salvato
   useRoute(l.r, true); toast("Percorso ripreso dalla memoria del telefono", 3000);   // senza rete (o rete che non risponde): quello salvato
 }
 function stop(){
